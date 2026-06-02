@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CycloGlyph — Interactive Demo</title>
+<meta name="description" content="CycloGlyph: Multi-ring radial glyph for cyclic temporal comparison across Air Quality, Temperature, CPU Load, Energy, and Traffic domains.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+:root {
+  --bg:#0b0b1e; --bg2:#111128; --card:rgba(20,20,48,0.95);
+  --bdr:rgba(255,255,255,0.09); --text:#eeeef5;
+  --text2:rgba(255,255,255,0.62); --text3:rgba(255,255,255,0.38);
+  --green:#00e676; --glow:rgba(0,230,118,0.18);
+  --amber:#ffb300; --cyan:#00bcd4;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Inter',system-ui,sans-serif;background:radial-gradient(ellipse at 20% 0%,#0d0d2b 0%,var(--bg) 70%);color:var(--text);min-height:100vh;overflow-x:hidden;}
+
+/* ─── Header ─── */
+.header{text-align:center;padding:1.4rem 1rem 0.5rem;border-bottom:1px solid var(--bdr);}
+.header h1{font-size:2rem;font-weight:700;letter-spacing:-0.5px;background:linear-gradient(120deg,#00e676,#00bcd4,#64ffda);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.header .sub{color:var(--text2);font-size:0.82rem;margin-top:0.15rem;}
+
+/* ─── Tab bar ─── */
+.tab-bar{display:flex;justify-content:center;gap:6px;padding:0.7rem 1rem;border-bottom:1px solid var(--bdr);background:rgba(255,255,255,0.012);}
+.tab-btn{padding:0.5rem 1.4rem;font-size:0.8rem;font-weight:600;font-family:inherit;background:transparent;color:var(--text3);border:1px solid transparent;border-radius:10px;cursor:pointer;transition:all 0.25s;}
+.tab-btn.active{background:rgba(0,230,118,0.12);color:var(--green);border-color:rgba(0,230,118,0.3);box-shadow:0 0 12px var(--glow);}
+.tab-btn:hover:not(.active){background:rgba(255,255,255,0.04);color:var(--text2);}
+
+/* ─── Tab views ─── */
+.tab-view{display:none;}
+.tab-view.active{display:block;animation:fadeIn 0.3s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* ─── Showcase Tab ─── */
+.showcase{display:flex;flex-direction:column;align-items:center;padding:2rem 1rem 3rem;gap:1.2rem;}
+.showcase-desc{max-width:520px;text-align:center;color:var(--text2);font-size:0.82rem;line-height:1.6;}
+.showcase-glyph{background:var(--card);border-radius:20px;padding:1.2rem;border:1px solid var(--bdr);box-shadow:0 10px 50px rgba(0,0,0,0.5);backdrop-filter:blur(12px);}
+.showcase-legends{display:flex;gap:1.5rem;flex-wrap:wrap;justify-content:center;margin-top:0.5rem;}
+.leg-card{background:var(--card);border-radius:12px;padding:0.7rem 1rem;border:1px solid var(--bdr);}
+.leg-card h4{font-size:0.58rem;text-transform:uppercase;letter-spacing:0.5px;color:var(--text3);margin-bottom:0.4rem;}
+.leg-grid{display:grid;grid-template-columns:1fr 1fr;gap:0.25rem 0.8rem;}
+.leg-item{display:flex;align-items:center;gap:0.35rem;font-size:0.65rem;color:var(--text2);}
+.leg-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+.leg-sw{width:18px;height:6px;border-radius:2px;flex-shrink:0;}
+
+/* ─── Variants Tab ─── */
+.variants-wrap{max-width:1200px;margin:0 auto;padding:1.2rem 1.5rem 3rem;}
+
+/* Horizontal selector buttons */
+.v-sel-row{display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.5rem;padding-bottom:1rem;border-bottom:1px solid var(--bdr);}
+.v-sel-btn{display:flex;flex-direction:column;align-items:flex-start;padding:0.5rem 1rem;font-family:inherit;background:rgba(255,255,255,0.04);color:var(--text2);border:1px solid var(--bdr);border-radius:12px;cursor:pointer;transition:all 0.22s;font-size:0.78rem;font-weight:600;white-space:nowrap;gap:1px;}
+.v-sel-btn:hover{background:rgba(255,255,255,0.08);border-color:rgba(0,230,118,0.25);color:var(--text);}
+.v-sel-btn.active{background:rgba(0,230,118,0.14);color:var(--green);border-color:rgba(0,230,118,0.5);box-shadow:0 0 16px var(--glow);}
+.v-sel-dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px;flex-shrink:0;position:relative;top:-1px;}
+.v-sel-sub{font-size:0.6rem;font-weight:400;color:var(--text3);}
+.v-sel-btn.active .v-sel-sub{color:rgba(0,230,118,0.65);}
+
+/* Detail panel — glyph+legends left, stats+desc right */
+.v-detail-panel{display:grid;grid-template-columns:auto 1fr;gap:2rem;align-items:start;}
+.v-detail-left{display:flex;flex-direction:column;align-items:center;gap:0.8rem;}
+.v-detail-glyph{background:var(--card);border-radius:20px;padding:1.2rem;border:1px solid var(--bdr);box-shadow:0 10px 50px rgba(0,0,0,0.5);}
+.v-detail-right{display:flex;flex-direction:column;gap:1.2rem;}
+
+/* Stats row */
+.v-stats-row{display:grid;grid-template-columns:repeat(2,1fr);gap:0.7rem;}
+.v-stat-item{background:var(--card);border-radius:12px;padding:0.8rem;border:1px solid var(--bdr);text-align:center;}
+.v-stat-val{font-size:1.3rem;font-weight:700;margin-bottom:0.2rem;}
+.v-stat-lbl{font-size:0.62rem;color:var(--text3);text-transform:uppercase;letter-spacing:0.4px;}
+
+/* Description */
+.v-desc-card{background:var(--card);border-radius:12px;padding:1rem 1.2rem;border:1px solid var(--bdr);font-size:0.8rem;color:var(--text2);line-height:1.6;}
+
+/* Legends below glyph */
+.v-under-legends{width:100%;display:flex;flex-direction:column;gap:0.5rem;}
+.v-legend-row{display:flex;gap:0.6rem;flex-wrap:wrap;width:100%;}
+.v-leg-box{background:var(--card);border-radius:12px;padding:0.7rem 1rem;border:1px solid var(--bdr);flex:1;min-width:140px;}
+.v-leg-box h4{font-size:0.58rem;text-transform:uppercase;letter-spacing:0.5px;color:var(--text3);margin-bottom:0.4rem;}
+.v-leg-item{display:flex;align-items:center;gap:6px;font-size:0.65rem;color:var(--text2);margin:3px 0;}
+.v-leg-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+.v-src-box{background:var(--card);border-radius:12px;padding:0.7rem 1rem;border:1px solid var(--bdr);flex:1;min-width:140px;flex-direction:column;}
+.v-src-title{font-size:0.58rem;text-transform:uppercase;letter-spacing:0.5px;color:var(--text3);margin-bottom:0.4rem;}
+
+/* Bottom deviation+safe legend */
+.v-bottom-leg{display:flex;flex-wrap:wrap;gap:5px 14px;padding:0.6rem 0.8rem;background:var(--card);border-radius:10px;border:1px solid var(--bdr);width:100%;}
+.v-bi{display:flex;align-items:center;gap:5px;font-size:0.62rem;color:var(--text2);}
+.v-bsw{display:inline-block;width:20px;height:4px;border-radius:2px;}
+.v-bsafe{display:inline-block;width:14px;height:7px;border-radius:2px;}
+
+/* ─── Interactive Tab (Drill-down) ─── */
+.drill-wrap{max-width:800px;margin:0 auto;padding:1.5rem 1rem 3rem;display:flex;flex-direction:column;align-items:center;gap:1rem;}
+.drill-breadcrumb{display:flex;align-items:center;gap:0.5rem;font-size:0.9rem;margin-bottom:0.5rem;}
+.bc-item{padding:0.3rem 0.8rem;border-radius:8px;cursor:pointer;color:var(--text3);transition:all 0.2s;}
+.bc-item:hover{background:rgba(255,255,255,0.05);color:var(--text2);}
+.bc-item.bc-active{background:rgba(0,230,118,0.15);color:var(--green);font-weight:600;cursor:default;}
+.bc-sep{color:var(--text3);font-size:1rem;}
+.drill-interactive-glyph{background:var(--card);border-radius:20px;padding:1.2rem;border:1px solid var(--bdr);box-shadow:0 10px 50px rgba(0,0,0,0.5);}
+.drill-hint{text-align:center;padding:0.6rem 1rem;background:rgba(0,230,118,0.06);border:1px solid rgba(0,230,118,0.15);border-radius:10px;font-size:0.8rem;color:var(--text2);}
+.drill-info{width:100%;max-width:560px;}
+.drill-legend{margin-top:0.5rem;}
+
+.tip{position:fixed;background:rgba(8,8,28,0.97);color:white;padding:9px 13px;border-radius:9px;font-size:0.75rem;pointer-events:none;z-index:1000;box-shadow:0 4px 20px rgba(0,0,0,0.7);max-width:210px;line-height:1.5;}
+footer{text-align:center;padding:0.9rem;color:var(--text3);font-size:0.65rem;border-top:1px solid var(--bdr);}
+@media(max-width:900px){
+  .v-detail-panel{grid-template-columns:1fr;}
+  .v-sel-btn{font-size:0.72rem;padding:0.45rem 0.7rem;}
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <h1>CycloGlyph</h1>
+  <p class="sub">Multi-Ring Radial Glyph for Cyclic Temporal Comparison</p>
+</header>
+
+<nav class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('showcase')">Showcase</button>
+  <button class="tab-btn" onclick="switchTab('variants')">Variants</button>
+  <button class="tab-btn" onclick="switchTab('interactive')">Interactive</button>
+</nav>
+
+<!-- ═══ TAB 1: SHOWCASE ═══ -->
+<div class="tab-view active" id="tab-showcase">
+  <div class="showcase">
+    <p class="showcase-desc">A compact multi-ring radial glyph that maps cyclic time onto concentric rings — compare current conditions against historical baselines, spot deviations, and identify favorable time windows at a glance.</p>
+    <div class="showcase-glyph" id="showcase-glyph"></div>
+    <div class="showcase-legends" id="showcase-legends"></div>
+  </div>
+</div>
+
+<!-- ═══ TAB 2: VARIANTS ═══ -->
+<div class="tab-view" id="tab-variants">
+  <div class="variants-wrap">
+
+    <!-- Horizontal selector buttons -->
+    <div class="v-sel-row" id="variant-btn-row"></div>
+
+    <!-- Full detail view for selected variant -->
+    <div class="v-detail-panel">
+
+      <!-- Left: glyph + ALL legends below it -->
+      <div class="v-detail-left">
+        <div class="v-detail-glyph" id="v-detail-glyph"></div>
+
+        <div class="v-under-legends">
+          <!-- Color scale + source side by side -->
+          <div class="v-legend-row">
+            <div class="v-leg-box">
+              <h4>Color Scale</h4>
+              <div id="v-detail-legend"></div>
+            </div>
+            <div class="v-src-box v-leg-box" id="v-detail-sources" style="display:none;"></div>
+          </div>
+
+          <!-- Deviation + safe window bottom legend -->
+          <div class="v-bottom-leg">
+            <div class="v-bi"><span class="v-bsw" style="background:#00acc1"></span>Better than baseline</div>
+            <div class="v-bi"><span class="v-bsw" style="background:#f9a825"></span>Worse than baseline</div>
+            <div class="v-bi"><span class="v-bsafe" style="background:#00a651;opacity:0.85"></span>Safe window (longest)</div>
+            <div class="v-bi"><span class="v-bsafe" style="background:#00a651;opacity:0.32"></span>Safe window (secondary)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: stats + description only -->
+      <div class="v-detail-right">
+        <div class="v-stats-row" id="v-detail-stats"></div>
+        <div class="v-desc-card" id="v-detail-desc"></div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══ TAB 3: INTERACTIVE (Fig 3 — clickable drill-down) ═══ -->
+<div class="tab-view" id="tab-interactive">
+  <div class="drill-wrap" id="drill-wrap"></div>
+</div>
+
+<footer>CycloGlyph · Interactive Demo</footer>
+
+<script src="demo.js"></script>
+<script src="demo_app.js"></script>
+<script src="demo_sidebar.js"></script>
+<script src="demo_init.js"></script>
+</body>
+</html>
